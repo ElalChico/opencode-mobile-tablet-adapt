@@ -1,4 +1,4 @@
-import { Tabs, usePathname } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import { BottomTabBar } from 'expo-router/js-tabs';
 import { useTranslation } from 'react-i18next';
 import { Platform, Text, View, type ColorValue } from 'react-native';
@@ -13,6 +13,7 @@ import { missionBadge } from '@/features/sessions/index';
 import { MISSION_PATH } from '@/shared/contracts/mission-control';
 import { Icon } from '@/shared/ui/icon';
 import { useWorkspaces } from '@/runtime/workspace';
+import { ResponsiveTabsLayout } from '@/runtime/shared/components/responsive-tabs-layout';
 
 export default function TabLayout() {
   const { t } = useTranslation();
@@ -20,7 +21,14 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const updates = useUpdates();
   const palette = usePalette();
-  const count = useWorkspaces().mission.counts.attention;
+  const workspaceRegistry = useWorkspaces();
+  const count = workspaceRegistry.mission.counts.attention;
+  const connections = workspaceRegistry.connections ?? [];
+  const workspaces = connections.map((c) => ({
+    id: c.id,
+    name: c.name || c.id,
+  }));
+  const router = useRouter();
   const selected = (route: string) => route === '/' ? pathname === '/' || pathname.startsWith('/session/') : pathname.startsWith(route);
   const iconColor = (route: string, color: ColorValue) => Platform.OS === 'web' || typeof color !== 'string' ? selected(route) ? palette.text : palette.tabIconDefault : color;
   const label = (route: string, value: string) => function TabLabel({ color }: { color: ColorValue }) {
@@ -28,77 +36,92 @@ export default function TabLayout() {
   };
 
   return (
-    <Tabs
-      tabBar={(props) => <View>
-        <UpdateBanner notice={updates.notice} onUpdate={() => { void updates.update(); }} onLater={updates.later} />
-        <BottomTabBar {...props} />
-      </View>}
-      screenOptions={{
-        tabBarActiveTintColor: palette.tint,
-        tabBarInactiveTintColor: palette.tabIconDefault,
-        tabBarHideOnKeyboard: false,
-        tabBarStyle: {
-          backgroundColor: palette.tabBackground,
-          borderTopColor: palette.border,
-          height: 56 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: Math.max(insets.bottom, 8),
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
-        },
-        headerShown: false,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'OpenCode Mobile',
-          tabBarLabel: label('/', t('common:tabs.chat')),
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="message.fill" color={iconColor('/', color)} />,
-          tabBarButton: (props) => <HapticTab {...props} route="/" />,
-        }}
-      />
-      <Tabs.Screen
-        name="mission-control"
-        options={{
-          title: t('chat:mission.title'),
-          tabBarLabel: label(MISSION_PATH, t('chat:mission.tab')),
-          tabBarAccessibilityLabel: count ? t('chat:mission.badge', { count }) : t('chat:mission.tab'),
-          tabBarButtonTestID: 'mission-tab',
-          tabBarBadge: missionBadge(count),
-          tabBarBadgeStyle: { backgroundColor: palette.warning, color: palette.background },
-          tabBarIcon: ({ color }) => <Icon size={28} name="radar" color={iconColor(MISSION_PATH, color)} />,
-          tabBarButton: (props) => <HapticTab {...props} route={MISSION_PATH} />,
-        }}
-      />
-      <Tabs.Screen
-        name="terminal"
-        options={{
-          title: t('common:tabs.terminal'),
-          tabBarLabel: label('/terminal', t('common:tabs.terminal')),
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="terminal.fill" color={iconColor('/terminal', color)} />,
-          tabBarButton: (props) => <HapticTab {...props} route="/terminal" />,
-        }}
-      />
-      <Tabs.Screen
-        name="projects"
-        options={{
-          title: t('common:tabs.projects'),
-          tabBarLabel: label('/projects', t('common:tabs.projects')),
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="folder.fill" color={iconColor('/projects', color)} />,
-          tabBarButton: (props) => <HapticTab {...props} route="/project" />,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: t('common:tabs.settings'),
-          tabBarLabel: label('/settings', t('common:tabs.settings')),
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="gearshape.fill" color={iconColor('/settings', color)} />,
-          tabBarButton: (props) => <HapticTab {...props} route="/settings" />,
-        }}
-      />
-    </Tabs>
+    <ResponsiveTabsLayout
+      activeScreen={pathname}
+      setActiveScreen={(screen) => {
+        router.push(screen);
+      }}
+      workspaces={workspaces}
+      onWorkspaceSelect={(workspaceId) => {
+        const conn = connections.find((c) => c.id === workspaceId);
+        if (conn) {
+          router.push(`/session/${conn.id}`);
+        }
+      }}
+      connections={connections}
+    >
+      <Tabs
+        tabBar={(props) => <View>
+          <UpdateBanner notice={updates.notice} onUpdate={() => { void updates.update(); }} onLater={updates.later} />
+          <BottomTabBar {...props} />
+        </View>}
+        screenOptions={{
+          tabBarActiveTintColor: palette.tint,
+          tabBarInactiveTintColor: palette.tabIconDefault,
+          tabBarHideOnKeyboard: false,
+          tabBarStyle: {
+            backgroundColor: palette.tabBackground,
+            borderTopColor: palette.border,
+            height: 56 + insets.bottom,
+            paddingTop: 6,
+            paddingBottom: Math.max(insets.bottom, 8),
+          },
+          tabBarLabelStyle: {
+            fontSize: 12,
+            fontWeight: '600',
+          },
+          headerShown: false,
+        }}>
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'OpenCode Mobile',
+            tabBarLabel: label('/', t('common:tabs.chat')),
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="message.fill" color={iconColor('/', color)} />,
+            tabBarButton: (props) => <HapticTab {...props} route="/" />,
+          }}
+        />
+        <Tabs.Screen
+          name="mission-control"
+          options={{
+            title: t('chat:mission.title'),
+            tabBarLabel: label(MISSION_PATH, t('chat:mission.tab')),
+            tabBarAccessibilityLabel: count ? t('chat:mission.badge', { count }) : t('chat:mission.tab'),
+            tabBarButtonTestID: 'mission-tab',
+            tabBarBadge: missionBadge(count),
+            tabBarBadgeStyle: { backgroundColor: palette.warning, color: palette.background },
+            tabBarIcon: ({ color }) => <Icon size={28} name="radar" color={iconColor(MISSION_PATH, color)} />,
+            tabBarButton: (props) => <HapticTab {...props} route={MISSION_PATH} />,
+          }}
+        />
+        <Tabs.Screen
+          name="terminal"
+          options={{
+            title: t('common:tabs.terminal'),
+            tabBarLabel: label('/terminal', t('common:tabs.terminal')),
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="terminal.fill" color={iconColor('/terminal', color)} />,
+            tabBarButton: (props) => <HapticTab {...props} route="/terminal" />,
+          }}
+        />
+        <Tabs.Screen
+          name="projects"
+          options={{
+            title: t('common:tabs.projects'),
+            tabBarLabel: label('/projects', t('common:tabs.projects')),
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="folder.fill" color={iconColor('/projects', color)} />,
+            tabBarButton: (props) => <HapticTab {...props} route="/project" />,
+          }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{
+            title: t('common:tabs.settings'),
+            tabBarLabel: label('/settings', t('common:tabs.settings')),
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="gearshape.fill" color={iconColor('/settings', color)} />,
+            tabBarButton: (props) => <HapticTab {...props} route="/settings" />,
+          }}
+        />
+      </Tabs>
+    </ResponsiveTabsLayout>
   );
 }
